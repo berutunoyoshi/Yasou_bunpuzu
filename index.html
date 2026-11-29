@@ -253,6 +253,17 @@ table.list tr[data-i]{cursor:pointer}
 .ivis{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
 .ivis input{width:22px;height:22px;accent-color:var(--moss)}
 .item details{border:0;padding:0;margin:4px 0 0}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.libcard{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.libcard.on{border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss);background:var(--moss-soft)}
+.libcard .thumb{aspect-ratio:1.414;background:#fff;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;overflow:hidden}
+.libcard .thumb img{width:100%;height:100%;object-fit:contain}
+.libinfo{display:flex;flex-direction:column;gap:2px}.libinfo b{font-size:14px;word-break:break-all}.libinfo small{color:var(--sub);font-size:12px}
+.libcard select{height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;flex:1;min-width:0}
+.libcard .btn{min-height:38px;padding:0 10px;font-size:13px}
+.tagchips{display:flex;flex-wrap:wrap;gap:4px;min-height:28px;align-items:center}
+.tchip{display:inline-flex;align-items:center;gap:2px;font-size:12px;background:var(--moss-soft);border-radius:999px;padding:2px 2px 2px 10px}
+.tchip button{border:0;background:transparent;width:26px;height:26px;border-radius:50%;color:var(--sub)}
 #ovPop{max-height:calc(100% - 24px);overflow:auto}
 </style>
 </head>
@@ -348,12 +359,13 @@ table.list tr[data-i]{cursor:pointer}
     </div>
 
     <div class="pop" id="ovPop" role="dialog" aria-label="現地の下絵">
-      <h3>現地で描いたPDF・画像を下絵にする</h3>
+      <h3>現地の下絵</h3>
+      <label class="switch"><span>下絵を表示する</span><input type="checkbox" id="ovShow"></label>
       <div id="ovList"></div>
       <div class="range" style="grid-template-columns:5.5em 1fr 3em"><span>下絵の濃さ</span><input type="range" id="ovAlpha" min="0.1" max="1" step="0.05"><output id="ovAlphaOut"></output></div>
       <label class="switch"><span>白い部分を透明にする</span><input type="checkbox" id="ovWhite"></label>
       <label class="switch"><span>黒・灰色の線も消す（色の付いた書き込みだけ残す）</span><input type="checkbox" id="ovGray"></label>
-      <div class="row"><button class="btn primary wide" id="ovAdd">PDF・画像を読み込む</button></div>
+      <div class="row"><button class="btn primary wide" id="ovAdd">ライブラリから選ぶ・追加する</button></div>
       <p class="note">下絵は描くときの目安です。面積や出力には含まれません。</p>
     </div>
 
@@ -465,19 +477,20 @@ table.list tr[data-i]{cursor:pointer}
 </section>
 
 <!-- 使い方 -->
-<section class="sheet" id="sheetOv" aria-label="下絵の読み込み">
-  <header><h2>現地の下絵を読み込む</h2><button class="btn" data-close>閉じる</button></header>
+<section class="sheet wide" id="sheetOv" aria-label="下絵ライブラリ">
+  <header><h2 id="libTitle">下絵ライブラリ</h2><button class="btn" data-close>閉じる</button></header>
   <div class="body">
-    <p class="note">現地でPDFに書き込んだ図面や、紙に描いた図面の写真を読み込み、背景に重ねて表示します。iPadで書き込んだ手書き（マークアップ）もそのまま表示されます。</p>
-    <div class="row"><label class="btn primary" style="display:inline-flex;align-items:center">PDF・画像を選ぶ<input type="file" id="ovFile" accept="application/pdf,.pdf,image/*" hidden></label><span class="note" id="ovName"></span></div>
-    <p class="note" id="ovMsg"></p>
-    <div id="ovStep2" class="hidden">
-      <div class="row" id="ovPageRow"><label class="field" style="flex:1"><span>使うページ</span><select id="ovPage"></select></label></div>
-      <canvas id="ovPrev" width="520" height="370" style="width:100%;max-width:520px;border:1px solid var(--line);border-radius:12px;background:#fff"></canvas>
-      <h3>表示する種</h3>
-      <div class="seg" id="ovScope" style="width:100%"><button data-s="key" style="flex:1">表示中の種だけ（<span id="ovFor"></span>）</button><button data-s="all" style="flex:1">すべての種</button></div>
-      <div class="row"><button class="btn primary wide" id="ovDo">下絵として取り込む</button></div>
+    <p class="note">現地で書き込んだPDFや図面の写真をまとめて入れておき、必要なときに選んで重ねます。複数ページのPDFは1ページずつ登録されます。使う種・年度を開いてから、下絵の「ここに重ねる」を押してください。割り当てた下絵は、その種・年度を開くたびに表示されます（1つの下絵は1つの種・年度にだけ割り当てられます）。</p>
+    <div class="row"><label class="btn primary" style="display:inline-flex;align-items:center">PDF・画像をまとめて追加<input type="file" id="libFiles" accept="application/pdf,.pdf,image/*" multiple hidden></label></div>
+    <div class="progress" id="libProg"><i></i></div>
+    <p class="note" id="libMsg"></p>
+    <div class="pickbar">
+      <input class="search" id="libSearch" type="search" placeholder="ファイル名・種名で探す">
+      <div class="seg" id="libFilter"><button data-f="cur">ここに重ねている</button><button data-f="none">未割り当て</button><button data-f="done">割り当て済み</button><button data-f="all">すべて</button></div>
     </div>
+    <p class="note">表示中：<b id="libHere"></b></p>
+    <div class="libgrid" id="libGrid"></div>
+    <div class="row" style="margin-top:24px"><button class="btn warn" id="libClear">ライブラリをすべて削除</button></div>
   </div>
 </section>
 
@@ -540,7 +553,7 @@ table.list tr[data-i]{cursor:pointer}
       <li><b>選んで直す</b>：範囲をタップで選ぶと点（丸印）が出ます。丸印をドラッグで移動、線の上をタップで点を追加、丸印を選んで「選んだ点を削除」。内側をドラッグすると全体を移動します。点が細かいときは拡大してから操作してください。</li>
       <li><b>色</b>：表示中の年度の色と塗りの濃さを変えます。</li>
       <li><b>前年</b>：ほかの年度の分布を斜線や下絵で重ねます。前年の分布を写してから直すこともできます。</li>
-      <li><b>現地の下絵</b>：現地でPDFに書き込んだ図面や紙の写真を読み込み、背景に重ねます。同じ図面のPDFなら位置は自動で合い、違う場合は2点をタップして合わせます。「黒・灰色の線も消す」で手書きの部分だけを残せます。</li>
+      <li><b>現地の下絵</b>：現地でPDFに書き込んだ図面や紙の写真を「下絵ライブラリ」にまとめて登録しておきます。使う種・年度を開き、ライブラリで下絵を選んで「ここに重ねる」を押すと、以後その種・年度を開くたびに表示されます。同じ図面のPDFなら位置は自動で合い、違う場合は2点をタップして合わせます（合わせた位置は記憶されます）。</li>
     </ul>
     <h3>キーボード（接続時）</h3>
     <ul>
@@ -603,9 +616,10 @@ table.list tr[data-i]{cursor:pointer}
 <script>
 'use strict';
 /* ============ バージョン ============ */
-const APP_VERSION = '3.5';
+const APP_VERSION = '3.7';
 const APP_DATE = '2026年11月26日';
 const CHANGES = [
+  '下絵ライブラリ：PDF・画像をまとめて登録し、種・年度ごとに手動で選んで重ねる',
   '面積・メモの一覧をExcel（.xlsx）で出力（1シートの一覧表）',
   '種ごと・年度ごとのメモ',
   '確認済みにした種・年度は編集できないようにロック',
@@ -654,7 +668,7 @@ function defaultProject(){
     species:Array.from({length:50},(_,i)=>({id:'sp'+(i+1), name:'野草'+pad2(i+1)})),
     sp:0, mpp:DEFAULT_MPP, layers:{}, labels:{}, yearColors:{}, done:{}, updatedAt:null,
     set:{fingerDraw:false, refMode:'hatch', refYear:null, under:0.35, fade:0, alpha:0.5, brushM:1.0, dotM:0.3, tool:'lasso',
-         expPrev:false, expArea:true, legPos:'bl', expYear:null, ovAlpha:0.7, ovWhite:true, ovGray:false, ovScope:'key'} };
+         expPrev:false, expArea:true, legPos:'bl', expYear:null, ovAlpha:0.7, ovWhite:true, ovGray:false, ovScope:'key', ovShow:true} };
 }
 let P = null;
 const keyOf = (y, spIdx) => y + '|' + P.species[spIdx].id;
@@ -671,7 +685,12 @@ async function seedProject(){
   const p=defaultProject(); p.species=sd.species; p.layers=sd.layers; p.labels=sd.labels||{}; p.seeded=true; p.year=2026; return p;
 }
 function migrate(){
-  P.labels=P.labels||{}; P.yearColors=P.yearColors||{}; P.done=P.done||{}; P.overlays=P.overlays||[]; P.maps=P.maps||[]; P.memos=P.memos||{};
+  P.labels=P.labels||{}; P.yearColors=P.yearColors||{}; P.done=P.done||{}; P.overlays=P.overlays||[]; P.maps=P.maps||[]; P.memos=P.memos||{}; P.ovLib=P.ovLib||[]; P.ovHide=P.ovHide||{};
+  for(const o of P.ovLib){ if(o.tags){ const t=o.tags.find(t=>t.sp && t.sp!=='*' && t.y); o.as = o.as || (t ? {sp:t.sp, y:t.y} : null); delete o.tags; } if(o.as===undefined) o.as=null; }
+  if(P.overlays && P.overlays.length){ for(const o of P.overlays){ const [a,b]=String(o.key||'').split('|'); const sp=P.species.find(x=>x.id===b);
+      P.ovLib.push({id:o.id, name:o.name, blobKey:'ov:'+o.id, thumbKey:null, m:o.m, aligned:!!o.aligned, addedAt:Date.now(),
+        as: (o.scope!=='all' && a!=='M' && sp && +a) ? {sp:sp.name, y:+a} : null, tagMap: a==='M' ? b : null}); }
+    P.overlays=[]; }
   P.set=Object.assign(defaultProject().set, P.set||{});
   if(P.set.tool==='lassoE') P.set.tool='lasso';
   if((P.migr||0)<3){
@@ -1101,7 +1120,7 @@ function updateUI(){
   $('#refBtn').setAttribute('aria-pressed', P.set.refMode!=='off');
   const h=H_(curKey()); $('#undoBtn').disabled=lk||!h.u.length; $('#redoBtn').disabled=lk||!h.r.length;
   renderYearBar();
-  if($('#ovBtn')) $('#ovBtn').setAttribute('aria-pressed', ovs().some(o=>o.vis && ovApplies(o)));
+  if($('#ovBtn')) $('#ovBtn').setAttribute('aria-pressed', activeOverlays().length>0);
 }
 const updateTop = updateUI; // DXF処理などから呼ばれる
 function renderYearBar(){
@@ -1231,7 +1250,7 @@ addEventListener('keydown', e=>{
 /* ============ シート ============ */
 let openSheetId=null;
 function openSheet(id){ closeSheet(); closePops(); openSheetId=id; $('#'+id).classList.add('on'); $('#scrim').classList.add('on');
-  if(id==='sheetList') renderList(); if(id==='sheetSettings') renderSettings(); if(id==='sheetPicker') renderPicker(); if(id==='sheetExport') renderExport(); if(id==='sheetItems') renderItems(); if(id==='sheetMaps') renderMaps(); if(id==='sheetMapExport') renderMapExport(); }
+  if(id==='sheetList') renderList(); if(id==='sheetSettings') renderSettings(); if(id==='sheetPicker') renderPicker(); if(id==='sheetExport') renderExport(); if(id==='sheetItems') renderItems(); if(id==='sheetMaps') renderMaps(); if(id==='sheetMapExport') renderMapExport(); if(id==='sheetOv') renderLib(); }
 function closeSheet(){ if(openSheetId) $('#'+openSheetId).classList.remove('on'); $('#scrim').classList.remove('on'); openSheetId=null; }
 $('#scrim').onclick=closeSheet; $$('[data-close]').forEach(b=>b.onclick=closeSheet);
 $('#openList').onclick=()=>openSheet('sheetList'); $('#openExport').onclick=()=>{ if(MODE==='map'){ renderMapExport(); openSheet('sheetMapExport'); } else openSheet('sheetExport'); }; $('#openSettings').onclick=()=>openSheet('sheetSettings');
@@ -1803,15 +1822,29 @@ function doImport(){
 
 
 
-/* ============ 下絵（現地で描いたPDF・画像） ============ */
+/* ============ 下絵ライブラリ（現地で描いたPDF・画像） ============ */
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
-const ovCache=new Map();   // id -> {src:canvas, disp:canvas, sig}
+const ovCache=new Map();   // id -> {src, disp, sig}
+const thumbURL=new Map();  // id -> objectURL
 let align=null;            // 位置合わせ中 {o, step, u:[], p:[]}
-let ovImport=null;         // 取り込み中のファイル {kind, pdf, file, pages, canvas}
-const ovs = () => (P.overlays=P.overlays||[]);
+let libFilter='cur';
+const lib = () => (P.ovLib=P.ovLib||[]);
 const ovKey = () => MODE==='map' ? 'M|'+(P.curMap||'') : curKey();
-const ovApplies = o => o.scope==='all' || o.key===ovKey();
 const ovSig = () => `${!!P.set.ovWhite}|${!!P.set.ovGray}`;
+const hiddenSet = () => new Set((P.ovHide=P.ovHide||{})[ovKey()]||[]);
+/* 表示中の種・年度（またはまとめ図）に合う下絵 */
+/* 下絵は1つの種・年度（またはまとめ図）にだけ割り当てる。割り当ては手動のみ */
+function ovMatches(o){
+  if(MODE==='map') return o.tagMap===P.curMap;
+  return !!o.as && o.as.sp===P.species[P.sp].name && o.as.y===P.year;
+}
+const matchedOverlays = () => lib().filter(ovMatches);
+const activeOverlays = () => { if(P.set.ovShow===false) return []; const h=hiddenSet(); return matchedOverlays().filter(o=>!h.has(o.id)); };
+/* 種名・年の自動判定（ファイル名、PDFの文字） */
+const normTxt = s => String(s||'').replace(/[\s\u3000]/g,'');
+function findSpecies(text){ const t=normTxt(text); if(!t) return null; let best=null;
+  for(const s of P.species){ const n=normTxt(s.name); if(n && t.includes(n) && (!best || n.length>normTxt(best).length)) best=s.name; } return best; }
+const findYear = name => { const m=String(name).match(/(20\d{2})/); return m? +m[1] : null; };
 function ovProcess(src){
   const c=newCanvas(src.width,src.height), g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(src,0,0);
   if(!P.set.ovWhite && !P.set.ovGray) return c;
@@ -1825,22 +1858,19 @@ async function ovEnsure(o){
   let e=ovCache.get(o.id);
   if(e && e.sig===ovSig()) return e;
   if(e && e.loading) return null;
-  if(!e){ e={loading:true}; ovCache.set(o.id,e);
-    const blob=await DB.get('ov:'+o.id).catch(()=>null); if(!blob){ ovCache.delete(o.id); return null; }
+  if(!e || !e.src){ e={loading:true}; ovCache.set(o.id,e);
+    const blob=await DB.get(o.blobKey).catch(()=>null); if(!blob){ ovCache.delete(o.id); return null; }
     const bmp=await createImageBitmap(blob); e.src=newCanvas(bmp.width,bmp.height); e.src.getContext('2d').drawImage(bmp,0,0); }
-  e.disp=ovProcess(e.src); e.sig=ovSig(); e.loading=false; requestDraw(); return e;
+  e.loading=true; e.disp=ovProcess(e.src); e.sig=ovSig(); e.loading=false; requestDraw(); return e;
 }
 function drawOverlays(c, only){
-  for(const o of ovs()){
-    if(only ? o!==only : !(o.vis && ovApplies(o))) continue;
+  for(const o of (only? [only] : activeOverlays())){
     const e=ovCache.get(o.id); if(!e || !e.disp || e.sig!==ovSig()){ ovEnsure(o); continue; }
     c.save(); c.transform(...o.m); c.globalAlpha= only ? 1 : P.set.ovAlpha; c.drawImage(e.disp,0,0); c.restore();
   }
 }
-/* 2点で位置を合わせる */
-function startAlign(o){
-  closeSheet(); closePops(); showEditor(); align={o, step:0, u:[], p:[]}; nextAlignStep();
-}
+/* 2点で位置を合わせる（合わせた位置は、その下絵を使うすべての種で共通） */
+function startAlign(o){ closeSheet(); closePops(); showEditor(); align={o, step:0, u:[], p:[]}; nextAlignStep(); }
 function nextAlignStep(){
   const a=align, msg=['下絵（PDF）で、位置の分かる1点目（通り芯の交点など）をタップ','背景の図面で、同じ1点目をタップ','下絵（PDF）で、1点目から離れた2点目をタップ','背景の図面で、同じ2点目をタップ'][a.step];
   pickMarks = a.step%2===0 ? a.u.map((q,i)=>({x:q.bx,y:q.by,label:String(i+1)})) : a.p.map((q,i)=>({x:q[0],y:q[1],label:String(i+1)}));
@@ -1858,80 +1888,112 @@ function nextAlignStep(){
     align=null; save(); requestDraw(); toast('下絵の位置を合わせました');
   });
 }
-/* 取り込み */
+/* まとめて取り込む */
 function loadScriptOnce(src){ return document.querySelector(`script[src="${src}"]`) ? Promise.resolve() : loadScript(src); }
-async function ovRenderPage(n){
-  const page=await ovImport.pdf.getPage(n), v1=page.getViewport({scale:1});
-  const scale=Math.min(4000/Math.max(v1.width,v1.height), W/v1.width*1.0001);
-  const vp=page.getViewport({scale}), cv=newCanvas(vp.width,vp.height), g=cv.getContext('2d');
-  g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height);
-  await page.render({canvasContext:g, viewport:vp}).promise;   // 手書きの注釈（マークアップ）も描きます
-  return cv;
+async function addLibItem(cv, name, text, isPdf){
+  const id=newId('ovl'), blobKey='ovlib:'+id, thumbKey='ovthumb:'+id;
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.88)); await DB.set(blobKey, blob);
+  const ts=320/cv.width, tc=newCanvas(320, cv.height*ts); tc.getContext('2d').drawImage(cv,0,0,tc.width,tc.height);
+  await DB.set(thumbKey, await new Promise(r=>tc.toBlob(r,'image/jpeg',0.7)));
+  const auto=isPdf && Math.abs(cv.width/cv.height - W/H) < 0.01, s=auto? W/cv.width : Math.min(W/cv.width, H/cv.height);
+  const o={id, name, blobKey, thumbKey, m:[s,0,0,s, auto?0:(W-cv.width*s)/2, auto?0:(H-cv.height*s)/2], aligned:auto,
+    as:null, tagMap:null, addedAt:Date.now()};
+  lib().push(o); return o;
 }
-function ovPreview(cv){ const pv=$('#ovPrev'), g=pv.getContext('2d'); const s=Math.min(pv.width/cv.width, pv.height/cv.height);
-  g.clearRect(0,0,pv.width,pv.height); g.drawImage(cv,(pv.width-cv.width*s)/2,(pv.height-cv.height*s)/2,cv.width*s,cv.height*s); }
-$('#ovFile').onchange=async e=>{
-  const f=e.target.files[0]; if(!f) return; e.target.value='';
-  $('#ovName').textContent=f.name; $('#ovStep2').classList.add('hidden'); $('#ovMsg').textContent='読み込み中…';
+$('#libFiles').onchange=async e=>{
+  const files=[...e.target.files]; e.target.value=''; if(!files.length) return;
+  const prog=$('#libProg'), bar=prog.querySelector('i'), msg=$('#libMsg'); prog.classList.add('on');
+  let done=0, total=0, added=[], failed=[];
   try{
-    if(f.type==='application/pdf' || /\.pdf$/i.test(f.name)){
-      if(!window.pdfjsLib){ await loadScriptOnce(PDFJS+'pdf.min.js'); }
-      pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';
-      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
-      ovImport={kind:'pdf', pdf, file:f, pages:pdf.numPages, page:1};
-      $('#ovPage').innerHTML=Array.from({length:pdf.numPages},(_,i)=>`<option value="${i+1}">${i+1}ページ目</option>`).join('');
-      $('#ovPageRow').classList.toggle('hidden', pdf.numPages<2);
-      ovImport.canvas=await ovRenderPage(1);
-    } else {
-      const bmp=await createImageBitmap(f); const s=Math.min(1, 4000/Math.max(bmp.width,bmp.height));
-      const cv=newCanvas(bmp.width*s,bmp.height*s); cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
-      ovImport={kind:'img', file:f, pages:1, page:1, canvas:cv}; $('#ovPageRow').classList.add('hidden');
+    const jobs=[];
+    for(const f of files){
+      if(f.type==='application/pdf' || /\.pdf$/i.test(f.name)){
+        if(!window.pdfjsLib) await loadScriptOnce(PDFJS+'pdf.min.js');
+        pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';
+        try{ const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise; for(let p=1;p<=pdf.numPages;p++) jobs.push({f,pdf,p,n:pdf.numPages}); }
+        catch(err){ failed.push(f.name); }
+      } else jobs.push({f});
     }
-    ovPreview(ovImport.canvas); $('#ovMsg').textContent=ovAutoFit(ovImport.canvas)? '背景の図面と同じ大きさの図面です。位置は自動で合わせます。' : '大きさが背景の図面と違うため、取り込んだ後に2点で位置を合わせます。';
-    $('#ovStep2').classList.remove('hidden');
-  }catch(err){ $('#ovMsg').textContent='読み込めませんでした：'+(err.message||err); }
+    total=jobs.length;
+    for(const j of jobs){
+      msg.textContent=`読み込み中… ${done+1} / ${total}（${j.f.name}${j.n>1?` ${j.p}ページ目`:''}）`; bar.style.width=(done/total*100)+'%';
+      await new Promise(r=>setTimeout(r,0));
+      try{
+        let cv, text='';
+        if(j.pdf){ const page=await j.pdf.getPage(j.p), v1=page.getViewport({scale:1});
+          const scale=Math.min(4000/Math.max(v1.width,v1.height), W/v1.width*1.0001), vp=page.getViewport({scale});
+          cv=newCanvas(vp.width,vp.height); const g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height);
+          await page.render({canvasContext:g, viewport:vp}).promise;
+        } else { const bmp=await createImageBitmap(j.f); const s=Math.min(1, 4000/Math.max(bmp.width,bmp.height));
+          cv=newCanvas(bmp.width*s,bmp.height*s); cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height); }
+        const base=j.f.name.replace(/\.(pdf|png|jpe?g|heic|webp)$/i,'');
+        added.push(await addLibItem(cv, base+(j.n>1?`（${j.p}ページ目）`:''), text, !!j.pdf));
+        cv.width=cv.height=1;
+      }catch(err){ failed.push(j.f.name+(j.n>1?` ${j.p}ページ目`:'')); }
+      done++;
+    }
+    save(); bar.style.width='100%';
+    msg.textContent=`${added.length}件を追加しました。使う種を開いて「ここに重ねる」を押してください。`+(failed.length?` 読み込めなかったもの：${failed.join('、')}`:'');
+    renderLib(); requestDraw(); updateUI();
+  }catch(err){ msg.textContent='読み込めませんでした：'+(err.message||err); }
+  finally{ setTimeout(()=>prog.classList.remove('on'),800); }
 };
-$('#ovPage').onchange=async e=>{ $('#ovMsg').textContent='ページを表示中…'; ovImport.page=+e.target.value; ovImport.canvas=await ovRenderPage(ovImport.page); ovPreview(ovImport.canvas);
-  $('#ovMsg').textContent=ovAutoFit(ovImport.canvas)? '背景の図面と同じ大きさの図面です。位置は自動で合わせます。' : '取り込んだ後に2点で位置を合わせます。'; };
-function ovAutoFit(cv){ return ovImport && ovImport.kind==='pdf' && Math.abs(cv.width/cv.height - W/H) < 0.01; }
-$$('#ovScope button').forEach(b=>b.onclick=()=>{ P.set.ovScope=b.dataset.s; $$('#ovScope button').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
-$('#ovDo').onclick=async()=>{
-  const cv=ovImport && ovImport.canvas; if(!cv) return;
-  const btn=$('#ovDo'); btn.disabled=true;
-  try{
-    const blob=await new Promise(r=>cv.toBlob(r,'image/png')); const id='ov'+Date.now();
-    await DB.set('ov:'+id, blob);
-    const auto=ovAutoFit(cv), s=auto? W/cv.width : Math.min(W/cv.width, H/cv.height);
-    const o={id, name: ovImport.file.name + (ovImport.pages>1?`（${ovImport.page}ページ目）`:''), scope:P.set.ovScope||'key', key:ovKey(),
-      label: MODE==='map' ? `まとめ図「${curMap().title}」` : `${P.year}年 ${P.species[P.sp].name}`, m:[s,0,0,s, auto?0:(W-cv.width*s)/2, auto?0:(H-cv.height*s)/2], vis:true, aligned:auto};
-    ovs().push(o); ovCache.set(id,{src:cv}); save();
-    if(auto){ closeSheet(); showEditor(); requestDraw(); toast('下絵を取り込み、位置を自動で合わせました'); }
-    else startAlign(o);
-  }catch(err){ toast('取り込めませんでした：'+(err.message||err), 4000); }
-  finally{ btn.disabled=false; }
-};
-/* 下絵の一覧（ポップオーバー） */
+/* ライブラリ画面 */
+async function thumbOf(o){ if(thumbURL.has(o.id)) return thumbURL.get(o.id);
+  const b=o.thumbKey ? await DB.get(o.thumbKey).catch(()=>null) : null; if(!b) return null; const u=URL.createObjectURL(b); thumbURL.set(o.id,u); return u; }
+function tagText(o){ if(o.tagMap){ const m=maps().find(x=>x.id===o.tagMap); return `まとめ図「${m?m.title:''}」`; } return o.as ? `${o.as.y}年 ${o.as.sp}` : '未割り当て'; }
+const isAssigned = o => !!(o.as || o.tagMap);
+function renderLib(){
+  const q=$('#libSearch').value.trim(), g=$('#libGrid'); g.innerHTML='';
+  const here = MODE==='map' ? `まとめ図「${curMap()?curMap().title:''}」` : `${P.year}年 ${P.species[P.sp].name}`;
+  $('#libTitle').textContent=`下絵ライブラリ（${lib().length}件）`; $('#libHere').textContent=here;
+  $$('#libFilter button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.f===libFilter));
+  let list=[...lib()].sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));
+  if(libFilter==='cur') list=list.filter(ovMatches); else if(libFilter==='done') list=list.filter(isAssigned); else if(libFilter==='none') list=list.filter(o=>!isAssigned(o));
+  if(q) list=list.filter(o=>o.name.includes(q) || tagText(o).includes(q));
+  if(!list.length) g.innerHTML=`<p class="note">${libFilter==='cur'?`${here}に重ねている下絵はありません。「未割り当て」や「すべて」から選んで「ここに重ねる」を押してください。`:'該当する下絵はありません。'}</p>`;
+  for(const o of list){
+    const d=document.createElement('div'); d.className='libcard'+(ovMatches(o)?' on':'');
+    d.innerHTML=`<div class="thumb"><span class="note">読み込み中</span></div>
+      <div class="libinfo"><b>${esc(o.name)}</b><small>割り当て：${esc(tagText(o))}${o.aligned?'':'　・位置未調整'}</small></div>
+      <div class="row" style="margin:4px 0 0">${ovMatches(o)?'<button class="btn" data-a="off">ここから外す</button>':'<button class="btn primary" data-a="here">ここに重ねる</button>'}<button class="btn" data-a="align">位置合わせ</button><button class="btn warn" data-a="del" aria-label="削除">削除</button></div>`;
+    thumbOf(o).then(u=>{ const t=d.querySelector('.thumb'); t.innerHTML = u ? `<img src="${u}" alt="">` : '<span class="note">プレビューなし</span>'; });
+    const here_=d.querySelector('[data-a=here]'); if(here_) here_.onclick=()=>{
+      if(isAssigned(o) && !confirm(`この下絵は「${tagText(o)}」に割り当てられています。${here}に付け替えますか？`)) return;
+      if(MODE==='map'){ o.tagMap=P.curMap; o.as=null; } else { o.as={sp:P.species[P.sp].name, y:P.year}; o.tagMap=null; }
+      const h=(P.ovHide||{})[ovKey()]; if(h) P.ovHide[ovKey()]=h.filter(x=>x!==o.id); P.set.ovShow=true;
+      save(); renderLib(); requestDraw(); updateUI(); toast(`「${o.name}」を${here}に重ねました`+(o.aligned?'':'。位置を合わせてください')); if(!o.aligned) startAlign(o); };
+    const off=d.querySelector('[data-a=off]'); if(off) off.onclick=()=>{ o.as=null; o.tagMap=null; save(); renderLib(); requestDraw(); updateUI(); };
+    d.querySelector('[data-a=align]').onclick=()=>startAlign(o);
+    d.querySelector('[data-a=del]').onclick=async()=>{ if(!confirm(`下絵「${o.name}」をライブラリから削除します。よろしいですか？`)) return;
+      P.ovLib=lib().filter(x=>x!==o); ovCache.delete(o.id); await DB.del(o.blobKey); if(o.thumbKey) await DB.del(o.thumbKey); save(); renderLib(); requestDraw(); updateUI(); };
+    g.appendChild(d);
+  }
+}
+$('#libSearch').oninput=renderLib;
+$$('#libFilter button').forEach(b=>b.onclick=()=>{ libFilter=b.dataset.f; renderLib(); });
+$('#libClear').onclick=async()=>{ if(!lib().length) return; if(!confirm(`下絵ライブラリの${lib().length}件をすべて削除します。よろしいですか？`)) return;
+  for(const o of lib()){ await DB.del(o.blobKey); if(o.thumbKey) await DB.del(o.thumbKey); } P.ovLib=[]; ovCache.clear(); save(); renderLib(); requestDraw(); updateUI(); };
+/* 地図の上のポップオーバー */
 function renderOvPop(){
-  const list=ovs().filter(ovApplies), el=$('#ovList');
-  el.innerHTML = list.length ? '' : `<p class="note">この種（${P.year}年）で使える下絵はまだありません。</p>`;
+  const list=matchedOverlays(), h=hiddenSet(), el=$('#ovList');
+  $('#ovShow').checked=P.set.ovShow!==false;
+  el.innerHTML = list.length ? '' : `<p class="note">${MODE==='map'?'このまとめ図':'この種・年度'}に重ねている下絵はありません。「ライブラリから選ぶ・追加する」で選んでください。</p>`;
   list.forEach(o=>{ const r=document.createElement('div'); r.className='ovrow';
-    r.innerHTML=`<label class="switch" style="min-height:40px"><span><b>${esc(o.name)}</b><br><small class="note">${o.scope==='all'?'すべての種で表示':esc(o.label||'')}${o.aligned?'':'・位置未調整'}</small></span><input type="checkbox" ${o.vis?'checked':''}></label>
-      <div class="row" style="margin:2px 0 8px"><button class="btn" data-a="align">位置を合わせる</button><button class="btn warn" data-a="del">削除</button></div>`;
-    r.querySelector('input').onchange=e=>{ o.vis=e.target.checked; save(); requestDraw(); };
+    r.innerHTML=`<label class="switch" style="min-height:40px"><span><b>${esc(o.name)}</b><br><small class="note">${esc(tagText(o))}${o.aligned?'':'・位置未調整'}</small></span><input type="checkbox" ${h.has(o.id)?'':'checked'}></label>
+      <div class="row" style="margin:2px 0 8px"><button class="btn" data-a="align">位置を合わせる</button></div>`;
+    r.querySelector('input').onchange=e=>{ P.ovHide=P.ovHide||{}; const s=new Set(P.ovHide[ovKey()]||[]); if(e.target.checked) s.delete(o.id); else s.add(o.id); P.ovHide[ovKey()]=[...s]; save(); requestDraw(); updateUI(); };
     r.querySelector('[data-a=align]').onclick=()=>startAlign(o);
-    r.querySelector('[data-a=del]').onclick=async()=>{ if(!confirm(`下絵「${o.name}」を削除します。よろしいですか？`)) return;
-      P.overlays=ovs().filter(x=>x!==o); ovCache.delete(o.id); await DB.del('ov:'+o.id); save(); renderOvPop(); requestDraw(); };
     el.appendChild(r); });
   $('#ovAlpha').value=P.set.ovAlpha; $('#ovAlphaOut').textContent=Math.round(P.set.ovAlpha*100)+'%';
   $('#ovWhite').checked=!!P.set.ovWhite; $('#ovGray').checked=!!P.set.ovGray;
-  $('#ovBtn').setAttribute('aria-pressed', ovs().some(o=>o.vis && ovApplies(o)));
 }
 $('#ovBtn').onclick=e=>{ renderOvPop(); openPop('ovPop', e.currentTarget); };
+$('#ovShow').onchange=e=>{ P.set.ovShow=e.target.checked; save(); requestDraw(); updateUI(); };
 $('#ovAlpha').oninput=e=>{ P.set.ovAlpha=+e.target.value; $('#ovAlphaOut').textContent=Math.round(P.set.ovAlpha*100)+'%'; save(); requestDraw(); };
 $('#ovWhite').onchange=e=>{ P.set.ovWhite=e.target.checked; save(); requestDraw(); };
 $('#ovGray').onchange=e=>{ P.set.ovGray=e.target.checked; save(); requestDraw(); };
-$('#ovAdd').onclick=()=>{ closePops(); $$('#ovScope button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.s===(P.set.ovScope||'key')));
-  $('#ovFor').textContent= MODE==='map' ? `まとめ図「${curMap().title}」` : `${P.year}年　No.${pad2(P.sp+1)} ${P.species[P.sp].name}`; openSheet('sheetOv'); };
+$('#ovAdd').onclick=()=>{ closePops(); libFilter = matchedOverlays().length ? 'cur' : (lib().some(o=>!isAssigned(o)) ? 'none' : 'all'); openSheet('sheetOv'); };
 
 /* ============ メモ ============ */
 const memoOf = k => (P.memos||{})[k] || '';
@@ -2079,7 +2141,7 @@ function updateMapUI(){
     $('#colorSw').style.background=it.color; }
   else { by.textContent='–'; by.style.background='var(--panel)'; by.style.color='var(--ink)'; $('#bNo').textContent='まとめ図'; $('#bName').textContent='項目を追加してください'; $('#bArea').textContent=''; $('#bPrev').textContent=''; }
   const h=H_(curKey()); $('#undoBtn').disabled=!h.u.length; $('#redoBtn').disabled=!h.r.length;
-  $('#ovBtn').setAttribute('aria-pressed', ovs().some(o=>o.vis && ovApplies(o)));
+  $('#ovBtn').setAttribute('aria-pressed', activeOverlays().length>0);
 }
 function setItem(i){ const m=curMap(); if(!m||!m.items.length) return; m.cur=(i+m.items.length)%m.items.length; sel=-1; vsel=null; polyDraft=null; save(); updateUI(); renderCtx(); requestDraw(); }
 function enterMap(id){
