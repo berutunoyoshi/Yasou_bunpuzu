@@ -195,6 +195,14 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size
 .spcard .mk{position:absolute;right:10px;top:10px;display:flex;gap:4px;align-items:center}
 .spcard .mk i{width:10px;height:10px;border-radius:50%}
 .spcard .mk em{font-style:normal;font-size:12px;color:var(--moss);font-weight:700}
+.spcard .mk u{text-decoration:none;font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:0 4px}
+.badge .bmemo{white-space:nowrap;padding:0 14px;border-left:1px solid var(--line)!important;font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.badge .bmemo[aria-pressed="true"]{color:var(--moss);font-weight:700}
+.badge .bmemo svg{flex:none}
+.map-mode #memoBtn{display:none!important}
+.memoold{border-top:1px solid var(--line);padding:8px 0;font-size:13px;line-height:1.6}.memoold b{color:var(--sub);font-size:12px}
+.rail.locked .tool[data-tool]:not([data-tool=pan]){opacity:.3}
+.lockmsg{display:flex;align-items:center;gap:8px;color:var(--moss);font-weight:700;font-size:14px}
 .spcard[aria-current="true"]{outline:3px solid var(--moss);outline-offset:-1px;background:var(--moss-soft)}
 .spcard.add{align-items:center;justify-content:center;border-style:dashed;color:var(--moss);font-size:15px}
 
@@ -296,6 +304,7 @@ table.list tr[data-i]{cursor:pointer}
         <span class="nm"><small id="bNo"></small><b id="bName"></b></span>
       </button>
       <span class="ar"><b id="bArea"></b><small id="bPrev"></small></span>
+      <button class="bmemo" id="memoBtn" aria-pressed="false" title="この種のメモ"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 4h10l4 4v12H5z"/><path d="M8 11h8M8 15h6"/></svg><span>メモ</span></button>
       <button class="done" id="doneBtn" aria-pressed="false" title="調査で確認済みにする"><span>✓</span>確認済み</button>
       <button class="nav" id="spNext" aria-label="次の種">›</button>
     </div>
@@ -348,6 +357,13 @@ table.list tr[data-i]{cursor:pointer}
       <p class="note">下絵は描くときの目安です。面積や出力には含まれません。</p>
     </div>
 
+    <div class="pop" id="memoPop" role="dialog" aria-label="メモ" style="width:360px">
+      <h3 id="memoTitle">メモ</h3>
+      <textarea id="memoText" placeholder="開花・結実、生育状況、気づいたことなど" style="min-height:140px"></textarea>
+      <p class="note">入力した内容は自動で保存され、Excelの一覧に出力されます。</p>
+      <div id="memoOthers"></div>
+    </div>
+
     <div class="ctxbar"><div id="ctx"></div></div>
 
     <div class="zoom">
@@ -375,7 +391,7 @@ table.list tr[data-i]{cursor:pointer}
 
 <!-- 一覧 -->
 <section class="sheet wide" id="sheetList" aria-label="一覧">
-  <header><h2>一覧・面積</h2><button class="btn" id="listCsv">CSVで保存</button><button class="btn" data-close>閉じる</button></header>
+  <header><h2>一覧・面積</h2><button class="btn primary" id="listXlsx">Excelで保存</button><button class="btn" id="listCsv">CSV</button><button class="btn" data-close>閉じる</button></header>
   <div class="body"><p class="note">面積は描いた範囲から自動で計算しています（単位 m²）。行をタップするとその種の編集に移ります。</p><div style="overflow-x:auto"><table class="list" id="listTbl"></table></div></div>
 </section>
 
@@ -401,6 +417,7 @@ table.list tr[data-i]{cursor:pointer}
     <div class="row"><button class="btn wide" id="expCad">CAD用データ（DXF）を保存</button></div>
     <p class="note">250508野草分布.dwg と同じ座標（mm）で、レイヤ「野草＋種名＋年度」ごとにハッチと輪郭線を書き出します。AutoCADで開くか、図面に「元の座標に貼り付け」で同じ位置に入ります。ブラシ・消しゴムを使った種は、塗られた形の輪郭を線にして書き出します。</p>
     <h3>面積</h3>
+    <div class="row"><button class="btn primary wide" id="expXlsx">面積・メモの一覧をExcelで保存（全年度）</button></div>
     <div class="row"><button class="btn wide" id="expCsv">面積一覧をCSVで保存（全年度）</button></div>
   </div>
 </section>
@@ -539,7 +556,11 @@ table.list tr[data-i]{cursor:pointer}
       <li>出力では図面の下に凡例欄を付け、項目の色と名前を並べます。DXFでも書き出せます。</li>
     </ul>
     <h3>確認済み</h3>
-    <ul><li>調査で見た種は「確認済み」を押しておくと、一覧で進み具合が分かります（分布が無かった種の確認にも使えます）。</li></ul>
+    <ul><li>調査で見た種は「確認済み」を押しておくと、一覧で進み具合が分かります（分布が無かった種の確認にも使えます）。</li>
+      <li>確認済みにした種・年度はロックされ、分布を編集できなくなります。直すときは「確認済み（ロック中）」を押してロックを外します。メモはロック中でも書けます。</li></ul>
+    <h3>メモ・Excel</h3>
+    <ul><li>地図の上の「メモ」で、種ごと・年度ごとにメモを書けます。ほかの年度のメモも下に表示されます。</li>
+      <li>「一覧」または「出力」の「Excelで保存」で、面積（全年度）・増減・確認済み・メモ（年度ごと）を1枚のシートにまとめて出力します。</li></ul>
   </div>
 </section>
 
@@ -582,9 +603,12 @@ table.list tr[data-i]{cursor:pointer}
 <script>
 'use strict';
 /* ============ バージョン ============ */
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 const APP_DATE = '2026年11月26日';
 const CHANGES = [
+  '面積・メモの一覧をExcel（.xlsx）で出力（1シートの一覧表）',
+  '種ごと・年度ごとのメモ',
+  '確認済みにした種・年度は編集できないようにロック',
   'まとめ図：複数の種を色分けして1枚に描き、凡例に色と種名を表示（スタート画面から選択）',
   'まとめ図のギャップ：範囲を枠（実線・破線）で囲み、塗りの濃さを調整（塗らないも可）',
   '現地の下絵：現地で書き込んだPDFや写真を背景に重ねて表示（位置は自動または2点で合わせる）',
@@ -647,7 +671,7 @@ async function seedProject(){
   const p=defaultProject(); p.species=sd.species; p.layers=sd.layers; p.labels=sd.labels||{}; p.seeded=true; p.year=2026; return p;
 }
 function migrate(){
-  P.labels=P.labels||{}; P.yearColors=P.yearColors||{}; P.done=P.done||{}; P.overlays=P.overlays||[]; P.maps=P.maps||[];
+  P.labels=P.labels||{}; P.yearColors=P.yearColors||{}; P.done=P.done||{}; P.overlays=P.overlays||[]; P.maps=P.maps||[]; P.memos=P.memos||{};
   P.set=Object.assign(defaultProject().set, P.set||{});
   if(P.set.tool==='lassoE') P.set.tool='lasso';
   if((P.migr||0)<3){
@@ -845,6 +869,7 @@ function hitShapes(sh,x,y){
 function drawPtr(e){
   if(pickCb || importPreview) return false;
   if(MODE==='map' && !curItem() && P.set.tool!=='pan'){ toast('先に「項目」から種かギャップを追加してください'); return false; }
+  if(P.set.tool!=='pan' && isLocked()){ if(e.pointerType!=='touch' || P.set.fingerDraw) toast(LOCK_MSG, 3500); return false; }
   if(P.set.tool==='pan') return false;
   if(e.pointerType==='pen'||e.pointerType==='mouse') return true;
   return P.set.fingerDraw && pointers.size===1;
@@ -957,6 +982,7 @@ function deleteVertex(){
 }
 /* 多角形 */
 function addPolyPoint(x,y){
+  if(isLocked()) return toast(LOCK_MSG, 3500);
   if(MODE==='map' && !curItem()) return toast('先に「項目」から種かギャップを追加してください');
   if(!polyDraft) polyDraft={pts:[]};
   const p=polyDraft.pts;
@@ -993,7 +1019,7 @@ function copyShapes(list){
     const js=JSON.stringify(x); cur=cur.filter(y=>JSON.stringify(y)!==js); // 同じ範囲が残っていれば入れ替える
     cur.push(JSON.parse(js)); n++; }
   if(!n) return toast('その範囲はすでに今年の範囲に含まれています');
-  setShapes(k, cur); afterEdit(); toast(`${refYear()}年の範囲を${n}個写しました`);
+  if(setShapes(k, cur)===false) return; afterEdit(); toast(`${refYear()}年の範囲を${n}個写しました`);
 }
 function noRefMsg(){ const ry=refYear(); return ry==null?'比べる年度がありません':`${ry}年のこの種には分布がありません`; }
 function copyByLasso(pts){
@@ -1029,6 +1055,7 @@ function simplifyClosed(p, eps){
 const hist=new Map();
 function H_(k){ if(!hist.has(k)) hist.set(k,{u:[],r:[]}); return hist.get(k); }
 function setShapes(k, arr, record=true){
+  if(isLocked(k)){ toast(LOCK_MSG, 3500); return false; }
   if(record){ const h=H_(k); h.u.push(shapesOf(k)); if(h.u.length>200) h.u.shift(); h.r=[]; }
   if(arr.length) P.layers[k]=arr; else delete P.layers[k];
   bump(k); save();
@@ -1055,8 +1082,8 @@ function moveSelected(dx,dy){
 }
 function deleteSelected(){ vsel=null; const k=curKey(), sh=shapesOf(k).slice(); if(!sh[sel]) return; sh.splice(sel,1); sel=-1; setShapes(k, sh); afterEdit(); }
 function afterEdit(clearSel=true){ if(clearSel && P.set.tool!=='select') sel=-1; if(clearSel) vsel=null; rebuild('cur'); updateUI(); }
-function undo(){ if(polyDraft && P.set.tool==='poly'){ polyUndo(); return; } vsel=null; const k=curKey(), h=H_(k); if(!h.u.length) return; h.r.push(shapesOf(k)); setShapes(k, h.u.pop(), false); sel=-1; rebuild('cur'); updateUI(); }
-function redo(){ const k=curKey(), h=H_(k); if(!h.r.length) return; h.u.push(shapesOf(k)); setShapes(k, h.r.pop(), false); sel=-1; rebuild('cur'); updateUI(); }
+function undo(){ if(polyDraft && P.set.tool==='poly'){ polyUndo(); return; } if(isLocked()) return toast(LOCK_MSG,3500); vsel=null; const k=curKey(), h=H_(k); if(!h.u.length) return; h.r.push(shapesOf(k)); setShapes(k, h.u.pop(), false); sel=-1; rebuild('cur'); updateUI(); }
+function redo(){ if(isLocked()) return toast(LOCK_MSG,3500); const k=curKey(), h=H_(k); if(!h.r.length) return; h.u.push(shapesOf(k)); setShapes(k, h.r.pop(), false); sel=-1; rebuild('cur'); updateUI(); }
 
 /* ============ 画面表示の更新 ============ */
 function updateUI(){
@@ -1066,11 +1093,13 @@ function updateUI(){
   $('#bNo').textContent=`No.${pad2(P.sp+1)} / ${P.species.length}種`; $('#bName').textContent=s.name;
   const a=areaOf(P.year,P.sp); $('#bArea').textContent=fmtA(a)+' m²';
   const ry=refYear(); if(ry!=null){ const b=areaOf(ry,P.sp), d=a-b; $('#bPrev').textContent=`${ry}年 ${fmtA(b)}（${d>=0?'+':''}${fmtA(d)}）`; } else $('#bPrev').textContent='比較する年度なし';
-  $('#doneBtn').setAttribute('aria-pressed', !!P.done[curKey()]);
+  const lk=!!P.done[curKey()]; $('#doneBtn').setAttribute('aria-pressed', lk);
+  $('#doneBtn').innerHTML = lk ? '<span>✓</span>確認済み（ロック中）' : '<span>✓</span>確認済み';
+  $('#rail').classList.toggle('locked', lk); updateMemoBtn();
   $('#colorSw').style.background=col;
   $('#refLbl').textContent = P.set.refMode==='off' ? '重ねない' : (P.set.refMode==='under'?'下絵':'斜線');
   $('#refBtn').setAttribute('aria-pressed', P.set.refMode!=='off');
-  const h=H_(curKey()); $('#undoBtn').disabled=!h.u.length; $('#redoBtn').disabled=!h.r.length;
+  const h=H_(curKey()); $('#undoBtn').disabled=lk||!h.u.length; $('#redoBtn').disabled=lk||!h.r.length;
   renderYearBar();
   if($('#ovBtn')) $('#ovBtn').setAttribute('aria-pressed', ovs().some(o=>o.vis && ovApplies(o)));
 }
@@ -1084,13 +1113,15 @@ function renderYearBar(){
 }
 const fillYearSel = renderYearBar;
 function setTool(t){ if(MODE==='map' && t==='copy') return; if(t!=='poly') polyDraft=null; vsel=null; P.set.tool=t; if(t!=='select') sel=-1; $$('.tool[data-tool]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.tool===t)); renderCtx(); save(); requestDraw(); }
-function setSp(i){ P.sp=(i+P.species.length)%P.species.length; sel=-1; vsel=null; polyDraft=null; save(); rebuild(); updateUI(); }
-function setYear(y){ P.year=+y; sel=-1; vsel=null; polyDraft=null; save(); rebuild(); updateUI(); }
+function setSp(i){ P.sp=(i+P.species.length)%P.species.length; sel=-1; vsel=null; polyDraft=null; save(); rebuild(); updateUI(); renderCtx(); closePops(); }
+function setYear(y){ P.year=+y; sel=-1; vsel=null; polyDraft=null; save(); rebuild(); updateUI(); renderCtx(); closePops(); }
 
 /* ツールごとの設定バー */
 const SIZES=[0.3,0.5,1,2,3], DOTS=[0.2,0.3,0.5,1];
 function renderCtx(){
   const t=P.set.tool, el=$('#ctx'); let h='';
+  if(isLocked() && t!=='pan'){ el.innerHTML=`<span class="lockmsg">🔒 確認済みのため編集できません</span><button class="btn" id="cxUnlock">ロックを外す</button>`;
+    $('#cxUnlock').onclick=()=>$('#doneBtn').click(); return; }
   if(t==='brush'||t==='eraser'){
     h=`<span class="lbl">${t==='brush'?'ブラシ':'消しゴム'}の太さ</span><div class="seg">${SIZES.map(v=>`<button data-v="${v}" aria-pressed="${Math.abs(P.set.brushM-v)<1e-6}">${v}m</button>`).join('')}</div>
        <input type="range" min="0.1" max="6" step="0.1" value="${P.set.brushM}" id="cxRange"><output id="cxOut">${P.set.brushM.toFixed(1)} m</output>`;
@@ -1133,7 +1164,10 @@ $('#undoBtn').onclick=undo; $('#redoBtn').onclick=redo;
 $('#spPrev').onclick=()=>MODE==='map'?setItem((curMap().cur||0)-1):setSp(P.sp-1); $('#spNext').onclick=()=>MODE==='map'?setItem((curMap().cur||0)+1):setSp(P.sp+1);
 const openChooser=()=>{ if(MODE==='map'){ renderItems(); openSheet('sheetItems'); } else openSheet('sheetPicker'); };
 $('#badgeWho').onclick=openChooser; $('#openPicker').onclick=openChooser;
-$('#doneBtn').onclick=()=>{ const k=curKey(); if(P.done[k]) delete P.done[k]; else P.done[k]=true; save(); updateUI(); };
+$('#doneBtn').onclick=()=>{ const k=curKey();
+  if(P.done[k]){ if(!confirm(`「${P.species[P.sp].name}」${P.year}年の確認済みを外して、編集できるようにしますか？`)) return; delete P.done[k]; toast('ロックを外しました。編集できます'); }
+  else { P.done[k]=true; sel=-1; vsel=null; polyDraft=null; toast('確認済みにしました。この種・年度の分布は編集できなくなります（メモは書けます）', 3500); }
+  save(); updateUI(); renderCtx(); requestDraw(); };
 $('#zIn').onclick=()=>zoomBy(1.4); $('#zOut').onclick=()=>zoomBy(1/1.4); $('#fitBtn').onclick=fit;
 
 /* ポップオーバー */
@@ -1175,7 +1209,7 @@ $('#copyRef').onclick=()=>{ const ry=refYear(); if(ry==null) return; const src=s
   if(!src.length) return toast(`${ry}年の「${P.species[P.sp].name}」には分布がありません`);
   const cur=shapesOf(curKey());
   let mode='replace'; if(cur.length){ if(!confirm(`${P.year}年にはすでに分布があります。\nOK：${ry}年の分布で置き換える\nキャンセル：やめる`)) return; }
-  setShapes(curKey(), src.map(s=>JSON.parse(JSON.stringify(s)))); closePops(); afterEdit(); toast(`${ry}年の分布を写しました。変わった所を直してください`); };
+  if(setShapes(curKey(), src.map(s=>JSON.parse(JSON.stringify(s))))===false) return; closePops(); afterEdit(); toast(`${ry}年の分布を写しました。変わった所を直してください`); };
 
 /* キーボード */
 addEventListener('keydown', e=>{
@@ -1213,7 +1247,7 @@ function renderPicker(){
     if(pickFilter==='todo' && (has||done)) return; if(pickFilter==='has' && !has) return; if(pickFilter==='done' && !done) return;
     const b=document.createElement('button'); b.className='spcard'; b.setAttribute('aria-current', i===P.sp);
     b.innerHTML=`<small>No.${pad2(i+1)}</small><b>${esc(s.name)}</b><span class="a ${has?'has':''}">${has?fmtA(areaOf(P.year,i))+' m²':'未記入'}${ry!=null?`<br><span style="color:var(--sub)">${ry}年 ${fmtA(areaOf(ry,i))} m²</span>`:''}</span>
-      <span class="mk">${has?`<i style="background:${curColor()}"></i>`:''}${done?'<em>✓確認済み</em>':''}</span>`;
+      <span class="mk">${has?`<i style="background:${curColor()}"></i>`:''}${memoOf(k)?'<u>メモ</u>':''}${done?'<em>🔒確認済み</em>':''}</span>`;
     b.onclick=()=>{ setSp(i); closeSheet(); }; g.appendChild(b); });
   const add=document.createElement('button'); add.className='spcard add'; add.textContent='＋ 種を追加'; add.onclick=()=>{ if(addSpeciesPrompt()) { closeSheet(); } }; g.appendChild(add);
   $$('#pickFilter button').forEach(b=>{ b.setAttribute('aria-pressed', b.dataset.f===pickFilter);
@@ -1231,13 +1265,13 @@ function addSpeciesPrompt(){
 /* 一覧 */
 function renderList(){
   const ys=sortedYears();
-  let h=`<tr><th>No.</th><th>種名</th>${ys.map(y=>`<th><i style="background:${yearColor(y)}"></i>${y}年</th>`).join('')}${ys.length>1?`<th>増減</th>`:''}<th>確認</th></tr>`;
+  let h=`<tr><th>No.</th><th>種名</th>${ys.map(y=>`<th><i style="background:${yearColor(y)}"></i>${y}年</th>`).join('')}${ys.length>1?`<th>増減</th>`:''}<th>確認</th><th style="text-align:left">メモ（${P.year}年）</th></tr>`;
   const tot=ys.map(()=>0);
   P.species.forEach((s,i)=>{ const a=ys.map(y=>areaOf(y,i)); a.forEach((v,j)=>tot[j]+=v);
     const iy=ys.indexOf(P.year), py=iy>0?iy-1:-1; let dd='';
     if(ys.length>1){ if(py>=0){ const d=a[iy]-a[py]; dd=`<td class="${d>0.005?'up':d<-0.005?'down':''}">${d>=0?'+':''}${fmtA(d)}</td>`; } else dd='<td></td>'; }
-    h+=`<tr data-i="${i}" class="${i===P.sp?'cur':''}"><td>${pad2(i+1)}</td><td>${esc(s.name)}</td>${a.map((v,j)=>`<td style="${ys[j]===P.year?'font-weight:700':''}">${v?fmtA(v):'–'}</td>`).join('')}${dd}<td>${P.done[keyOf(P.year,i)]?'✓':''}</td></tr>`; });
-  h+=`<tr><td></td><td><b>合計</b></td>${tot.map(v=>`<td><b>${fmtA(v)}</b></td>`).join('')}${ys.length>1?'<td></td>':''}<td></td></tr>`;
+    h+=`<tr data-i="${i}" class="${i===P.sp?'cur':''}"><td>${pad2(i+1)}</td><td>${esc(s.name)}</td>${a.map((v,j)=>`<td style="${ys[j]===P.year?'font-weight:700':''}">${v?fmtA(v):'–'}</td>`).join('')}${dd}<td>${P.done[keyOf(P.year,i)]?'🔒':''}</td><td style="text-align:left;font-size:13px;max-width:16em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(memoOf(keyOf(P.year,i)))}</td></tr>`; });
+  h+=`<tr><td></td><td><b>合計</b></td>${tot.map(v=>`<td><b>${fmtA(v)}</b></td>`).join('')}${ys.length>1?'<td></td>':''}<td></td><td></td></tr>`;
   const t=$('#listTbl'); t.innerHTML=h;
   t.querySelectorAll('tr[data-i]').forEach(r=>r.onclick=()=>{ setSp(+r.dataset.i); closeSheet(); showEditor(); });
 }
@@ -1296,7 +1330,7 @@ $('#reseed').onclick=async()=>{
   if(!confirm('2024年・2025年の分布を、アプリに入っている初期データ（250508野草分布.dxf から作成）で置き換えます。2026年以降のデータはそのままです。よろしいですか？')) return;
   try{ const r=await fetch('seed.json'); const sd=await r.json();
     for(const sp of sd.species){ let i=P.species.findIndex(x=>x.name===sp.name); if(i<0){ P.species.push({id:'sp'+Date.now()+'_'+P.species.length, name:sp.name}); i=P.species.length-1; }
-      for(const y of [2024,2025]){ const k=keyOf(y,i), sk=y+'|'+sp.id; if(sd.layers[sk]) P.layers[k]=sd.layers[sk]; else delete P.layers[k];
+      for(const y of [2024,2025]){ const k=keyOf(y,i), sk=y+'|'+sp.id; if(P.done[k]) continue; if(sd.layers[sk]) P.layers[k]=sd.layers[sk]; else delete P.layers[k];
         if(sd.labels && sd.labels[sk]!=null) P.labels[k]=sd.labels[sk]; else delete P.labels[k]; bump(k); } }
     for(const y of [2024,2025]) if(!P.years.includes(y)) P.years.push(y);
     save(); rebuild(); updateUI(); toast('初期データを読み込み直しました');
@@ -1405,7 +1439,7 @@ $('#expAll').onclick=async()=>{
       await new Promise(r=>setTimeout(r,0));
       const c=exportCanvas(i,y); dir.file(`${pad2(i+1)}_${fileSafe(P.species[i].name)}_${y}.png`, await toBlob(c)); c.width=c.height=1;
     }
-    dir.file(`面積一覧.csv`, csvText());
+    dir.file(`面積一覧.csv`, csvText()); try{ dir.file(`面積一覧.xlsx`, await buildXlsx()); }catch(e){}
     btn.textContent='ZIPを作成中…'; const blob=await zip.generateAsync({type:'blob'}); bar.style.width='100%';
     saveBlob(blob, `野草分布図_${y}.zip`); toast('ZIPを保存しました');
   }catch(e){ toast(e.message, 4000); }
@@ -1761,7 +1795,8 @@ function doImport(){
       for(const it of l.items){ const r=it.rings.map(r=>simplifyClosed(r.flatMap(p=>T(p[0],p[1])),0.3)).filter(r=>r.length>=6);
         add.get(k).push(r.length>1?{t:'m',e:0,r}:{t:'p',e:0,p:r[0]}); } }
     const rep=$('#dxfReplace').checked;
-    for(const [k,arr] of add) setShapes(k, rep? arr : shapesOf(k).concat(arr));
+    let skipped=0; for(const [k,arr] of add){ if(P.done[k]){ skipped++; continue; } setShapes(k, rep? arr : shapesOf(k).concat(arr)); }
+    if(skipped) setTimeout(()=>toast(`確認済み（ロック中）の${skipped}件は取り込みませんでした`,4000),3600);
     rebuild(); updateTop(); closeSheet(); toast(`${add.size}件（種×年度）の分布を取り込みました`, 3500);
   }catch(e){ toast(e.message,4500); openSheet('sheetDxf'); }
 }
@@ -1898,6 +1933,108 @@ $('#ovGray').onchange=e=>{ P.set.ovGray=e.target.checked; save(); requestDraw();
 $('#ovAdd').onclick=()=>{ closePops(); $$('#ovScope button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.s===(P.set.ovScope||'key')));
   $('#ovFor').textContent= MODE==='map' ? `まとめ図「${curMap().title}」` : `${P.year}年　No.${pad2(P.sp+1)} ${P.species[P.sp].name}`; openSheet('sheetOv'); };
 
+/* ============ メモ ============ */
+const memoOf = k => (P.memos||{})[k] || '';
+function renderMemoPop(){
+  const s=P.species[P.sp]; $('#memoTitle').textContent=`メモ　${P.year}年　${s.name}`;
+  const ta=$('#memoText'); ta.value=memoOf(curKey());
+  const others=sortedYears().filter(y=>y!==P.year && memoOf(keyOf(y,P.sp)));
+  $('#memoOthers').innerHTML = others.length ? others.map(y=>`<div class="memoold"><b>${y}年</b><div>${esc(memoOf(keyOf(y,P.sp))).replace(/\n/g,'<br>')}</div></div>`).join('') : '';
+}
+$('#memoBtn').onclick=e=>{ renderMemoPop(); openPop('memoPop', e.currentTarget); const p=$('#memoPop'); const r=$('#badge').getBoundingClientRect(), sr=$('#stage').getBoundingClientRect();
+  p.style.left=Math.max(12, Math.min(r.left-sr.left+r.width/2-180, sr.width-372))+'px'; p.style.top=(r.bottom-sr.top+8)+'px'; setTimeout(()=>$('#memoText').focus(),50); };
+$('#memoText').oninput=e=>{ P.memos=P.memos||{}; const v=e.target.value; if(v.trim()) P.memos[curKey()]=v; else delete P.memos[curKey()]; save(); updateMemoBtn(); };
+function updateMemoBtn(){ const has=!!memoOf(curKey()); $('#memoBtn').setAttribute('aria-pressed', has); $('#memoBtn span').textContent= has?'メモあり':'メモ'; }
+
+/* ============ 確認済みのロック ============ */
+const isLocked = k => MODE==='main' && !!P.done[k||curKey()];
+const LOCK_MSG='確認済みのため編集できません。直す場合は「確認済み」を押してロックを外してください';
+
+/* ============ Excel 出力（面積・メモの一覧） ============ */
+const xesc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+const colName = i => { let s=''; i++; while(i){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; };
+const XLSX_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="11"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="14"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBDD"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF999999"/></left><right style="thin"><color rgb="FF999999"/></right><top style="thin"><color rgb="FF999999"/></top><bottom style="thin"><color rgb="FF999999"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="9">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+async function buildXlsx(){
+  if(!window.JSZip) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  const ys=sortedYears(), cy=P.year, n=P.species.length, d=new Date();
+  const head=['No.','種名',...ys.map(y=>`${y}年\n面積(m²)`)];
+  const hasDiff=ys.length>1; if(hasDiff) head.push(`増減(m²)\n${ys[ys.length-2]}→${ys[ys.length-1]}`);
+  head.push(`確認済み\n(${cy}年)`); ys.forEach(y=>head.push(`メモ\n(${y}年)`));
+  const HR=4, first=HR+1, last=HR+n;  // 見出し行・データ行
+  const cell=(c,r,v,s,type)=>{ const ref=colName(c)+r;
+    if(v===null||v===undefined||v==='') return `<c r="${ref}" s="${s}"/>`;
+    if(type==='f') return `<c r="${ref}" s="${s}"><f>${xesc(v)}</f></c>`;
+    if(typeof v==='number') return `<c r="${ref}" s="${s}"><v>${v}</v></c>`;
+    return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`; };
+  const rows=[];
+  rows.push(`<row r="1" ht="24" customHeight="1">${cell(0,1,'野草分布 面積一覧',1)}</row>`);
+  rows.push(`<row r="2">${cell(0,2,`出力日：${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}　面積の単位：m²　確認済み・増減は${cy}年基準　空欄は記録なし`,0)}</row>`);
+  rows.push(`<row r="${HR}" ht="36" customHeight="1">${head.map((h,i)=>cell(i,HR,h,2)).join('')}</row>`);
+  P.species.forEach((s,i)=>{ const r=first+i; let c=0, x='';
+    x+=cell(c++,r,i+1,8); x+=cell(c++,r,s.name,3);
+    ys.forEach(y=>{ const k=keyOf(y,i), a=areaOf(y,i); x+=cell(c++,r, a>0? Math.round(a*100)/100 : (P.done[k]?0:''), 4); });
+    if(hasDiff){ const c1=colName(2+ys.length-2), c2=colName(2+ys.length-1); x+=cell(c++,r,`IF(AND(${c1}${r}="",${c2}${r}=""),"",N(${c2}${r})-N(${c1}${r}))`,4,'f'); }
+    x+=cell(c++,r, P.done[keyOf(cy,i)]?'✓':'', 8);
+    ys.forEach(y=>{ x+=cell(c++,r, memoOf(keyOf(y,i)), 5); });
+    rows.push(`<row r="${r}">${x}</row>`); });
+  const tr=last+1; let tx=cell(0,tr,'',6)+cell(1,tr,'合計',6);
+  ys.forEach((y,j)=>{ const cn=colName(2+j); tx+=cell(2+j,tr,`SUM(${cn}${first}:${cn}${last})`,7,'f'); });
+  let c=2+ys.length; if(hasDiff){ const c1=colName(2+ys.length-2), c2=colName(2+ys.length-1); tx+=cell(c,tr,`${c2}${tr}-${c1}${tr}`,7,'f'); c++; }
+  for(;c<head.length;c++) tx+=cell(c,tr,'',6);
+  rows.push(`<row r="${tr}">${tx}</row>`);
+  const lastCol=colName(head.length-1);
+  const widths=head.map((h,i)=> i===0?6 : i===1?22 : h.startsWith('メモ')?42 : h.startsWith('確認')?11 : 13);
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${lastCol}${tr}"/>
+<sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="${HR}" topLeftCell="C${first}" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="C${first}" sqref="C${first}"/></sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="18"/>
+<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${rows.join('')}</sheetData>
+<autoFilter ref="A${HR}:${lastCol}${last}"/>
+<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>
+<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+  const zip=new JSZip();
+  zip.file('[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+  zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  zip.file('xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="面積一覧" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'面積一覧'!$A$${HR}:$${lastCol}$${last}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'面積一覧'!$${HR}:$${HR}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`);
+  zip.file('xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  zip.file('xl/worksheets/sheet1.xml', sheet); zip.file('xl/styles.xml', XLSX_STYLES);
+  return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+async function saveXlsx(btn){
+  const t=btn.textContent; btn.disabled=true; btn.textContent='作成中…';
+  try{ const b=await buildXlsx(); const d=new Date(); saveBlob(b, `野草面積一覧_${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}.xlsx`); toast('Excelファイルを保存しました'); }
+  catch(e){ toast(e.message||'Excelファイルを作れませんでした', 4000); }
+  finally{ btn.disabled=false; btn.textContent=t; }
+}
+$('#listXlsx').onclick=e=>saveXlsx(e.currentTarget);
+$('#expXlsx').onclick=e=>saveXlsx(e.currentTarget);
+
 /* ============ まとめ図（複数種を1枚に・ギャップ） ============ */
 const MAP_COLORS=['#E6194B','#3CB44B','#4363D8','#F58231','#911EB4','#00A8C8','#F032E6','#9ACD32','#9A6324','#008080','#FF8C94','#800000','#808000','#000075','#E6B800','#7F7F7F'];
 const maps = () => (P.maps=P.maps||[]);
@@ -1934,7 +2071,7 @@ function drawMapItems(c){ const m=curMap(); if(!m) return; const ci=curItem();
 function updateMapUI(){
   const m=curMap(), it=curItem(); if(!m) return;
   $('#mapTitle').textContent=m.title;
-  $('#openPicker').textContent='項目';
+  $('#openPicker').textContent='項目'; $('#rail').classList.remove('locked');
   const by=$('#bYear');
   if(it){ by.textContent=it.kind==='gap'?'ギャップ':'種'; by.style.background=it.color; by.style.color=inkOn(it.color);
     $('#bNo').textContent=`まとめ図　項目 ${m.cur+1} / ${m.items.length}`; $('#bName').textContent=it.name;
