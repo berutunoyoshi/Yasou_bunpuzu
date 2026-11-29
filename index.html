@@ -261,6 +261,11 @@ table.list tr[data-i]{cursor:pointer}
 .libinfo{display:flex;flex-direction:column;gap:2px}.libinfo b{font-size:14px;word-break:break-all}.libinfo small{color:var(--sub);font-size:12px}
 .libcard select{height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;flex:1;min-width:0}
 .libcard .btn{min-height:38px;padding:0 10px;font-size:13px}
+.libcard{position:relative}
+.libcard.likely{border:2px solid #E08A00;background:#FFF6E5}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .libcard.likely{background:#3A2C12}}
+.likelytag{position:absolute;top:16px;left:16px;z-index:1;background:#E08A00;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+.likelynote{color:#B86E00;font-weight:700}
 .tagchips{display:flex;flex-wrap:wrap;gap:4px;min-height:28px;align-items:center}
 .tchip{display:inline-flex;align-items:center;gap:2px;font-size:12px;background:var(--moss-soft);border-radius:999px;padding:2px 2px 2px 10px}
 .tchip button{border:0;background:transparent;width:26px;height:26px;border-radius:50%;color:var(--sub)}
@@ -488,7 +493,7 @@ table.list tr[data-i]{cursor:pointer}
       <input class="search" id="libSearch" type="search" placeholder="ファイル名・種名で探す">
       <div class="seg" id="libFilter"><button data-f="cur">ここに重ねている</button><button data-f="none">未割り当て</button><button data-f="done">割り当て済み</button><button data-f="all">すべて</button></div>
     </div>
-    <p class="note">表示中：<b id="libHere"></b></p>
+    <p class="note">表示中：<b id="libHere"></b><span id="libLikely" class="likelynote"></span></p>
     <div class="libgrid" id="libGrid"></div>
     <div class="row" style="margin-top:24px"><button class="btn warn" id="libClear">ライブラリをすべて削除</button></div>
   </div>
@@ -616,9 +621,10 @@ table.list tr[data-i]{cursor:pointer}
 <script>
 'use strict';
 /* ============ バージョン ============ */
-const APP_VERSION = '3.7';
+const APP_VERSION = '3.8';
 const APP_DATE = '2026年11月26日';
 const CHANGES = [
+  '下絵ライブラリを五十音順に並べ、表示中の種名を含むファイルを目立たせる',
   '下絵ライブラリ：PDF・画像をまとめて登録し、種・年度ごとに手動で選んで重ねる',
   '面積・メモの一覧をExcel（.xlsx）で出力（1シートの一覧表）',
   '種ごと・年度ごとのメモ',
@@ -1939,6 +1945,18 @@ $('#libFiles').onchange=async e=>{
   finally{ setTimeout(()=>prog.classList.remove('on'),800); }
 };
 /* ライブラリ画面 */
+const jaCollator = new Intl.Collator('ja', {numeric:true, sensitivity:'base'});
+/* 名前の比べ方をゆるくする（濁点・半濁点、ひらがな／カタカナ、記号・空白・数字の違いを無視） */
+function looseKey(s){
+  return String(s||'').normalize('NFKC').normalize('NFD').replace(/[\u3099\u309A\u309B\u309C\uFF9E\uFF9F]/g,'')
+    .replace(/[\u3041-\u3096]/g, c=>String.fromCharCode(c.charCodeAt(0)+0x60))
+    .replace(/[ァィゥェォッャュョヮ]/g, c=>({ァ:'ア',ィ:'イ',ゥ:'ウ',ェ:'エ',ォ:'オ',ッ:'ツ',ャ:'ヤ',ュ:'ユ',ョ:'ヨ',ヮ:'ワ'}[c]))
+    .replace(/[\s_\-－ー・.,、。()（）\[\]【】0-9０-９]/g,'');
+}
+/* ファイル名に含まれる種名（いちばん長く一致するもの） */
+function nameSpecies(name){ const k=looseKey(name); let best=null, bl=0;
+  for(const sp of P.species){ const s=looseKey(sp.name); if(s.length>=2 && k.includes(s) && s.length>bl){ best=sp.name; bl=s.length; } } return best; }
+const isLikely = o => MODE!=='map' && nameSpecies(o.name)===P.species[P.sp].name;
 async function thumbOf(o){ if(thumbURL.has(o.id)) return thumbURL.get(o.id);
   const b=o.thumbKey ? await DB.get(o.thumbKey).catch(()=>null) : null; if(!b) return null; const u=URL.createObjectURL(b); thumbURL.set(o.id,u); return u; }
 function tagText(o){ if(o.tagMap){ const m=maps().find(x=>x.id===o.tagMap); return `まとめ図「${m?m.title:''}」`; } return o.as ? `${o.as.y}年 ${o.as.sp}` : '未割り当て'; }
@@ -1947,15 +1965,16 @@ function renderLib(){
   const q=$('#libSearch').value.trim(), g=$('#libGrid'); g.innerHTML='';
   const here = MODE==='map' ? `まとめ図「${curMap()?curMap().title:''}」` : `${P.year}年 ${P.species[P.sp].name}`;
   $('#libTitle').textContent=`下絵ライブラリ（${lib().length}件）`; $('#libHere').textContent=here;
+  const nLk=lib().filter(o=>isLikely(o) && !ovMatches(o)).length; $('#libLikely').textContent = nLk ? `　ファイル名に「${P.species[P.sp].name}」を含む下絵が${nLk}件あります（オレンジの枠）` : '';
   $$('#libFilter button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.f===libFilter));
-  let list=[...lib()].sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));
+  let list=[...lib()].sort((a,b)=>jaCollator.compare(a.name.normalize('NFKC'), b.name.normalize('NFKC')));
   if(libFilter==='cur') list=list.filter(ovMatches); else if(libFilter==='done') list=list.filter(isAssigned); else if(libFilter==='none') list=list.filter(o=>!isAssigned(o));
   if(q) list=list.filter(o=>o.name.includes(q) || tagText(o).includes(q));
   if(!list.length) g.innerHTML=`<p class="note">${libFilter==='cur'?`${here}に重ねている下絵はありません。「未割り当て」や「すべて」から選んで「ここに重ねる」を押してください。`:'該当する下絵はありません。'}</p>`;
   for(const o of list){
-    const d=document.createElement('div'); d.className='libcard'+(ovMatches(o)?' on':'');
+    const lk=isLikely(o); const d=document.createElement('div'); d.className='libcard'+(ovMatches(o)?' on':'')+(lk&&!ovMatches(o)?' likely':'');
     d.innerHTML=`<div class="thumb"><span class="note">読み込み中</span></div>
-      <div class="libinfo"><b>${esc(o.name)}</b><small>割り当て：${esc(tagText(o))}${o.aligned?'':'　・位置未調整'}</small></div>
+      ${lk?'<span class="likelytag">種名が一致</span>':''}<div class="libinfo"><b>${esc(o.name)}</b><small>割り当て：${esc(tagText(o))}${o.aligned?'':'　・位置未調整'}</small></div>
       <div class="row" style="margin:4px 0 0">${ovMatches(o)?'<button class="btn" data-a="off">ここから外す</button>':'<button class="btn primary" data-a="here">ここに重ねる</button>'}<button class="btn" data-a="align">位置合わせ</button><button class="btn warn" data-a="del" aria-label="削除">削除</button></div>`;
     thumbOf(o).then(u=>{ const t=d.querySelector('.thumb'); t.innerHTML = u ? `<img src="${u}" alt="">` : '<span class="note">プレビューなし</span>'; });
     const here_=d.querySelector('[data-a=here]'); if(here_) here_.onclick=()=>{
