@@ -349,6 +349,7 @@ table.list tr[data-i]{cursor:pointer}
       <div class="swatches" id="swatches"></div>
       <div class="row"><label class="field" style="flex-direction:row;align-items:center;gap:10px">ほかの色<input type="color" id="colorCustom" style="width:56px;height:40px;padding:2px"></label></div>
       <div class="range" style="grid-template-columns:5.5em 1fr 3em"><span>塗りの濃さ</span><input type="range" id="alphaRange" min="0.15" max="1" step="0.05"><output id="alphaOut"></output></div>
+      <label class="switch"><span>背景の図面を白黒にする</span><input type="checkbox" id="bgGrayQuick"></label>
       <p class="note" id="colorNote">色は年度ごとに決まります。同じ年度の全種がこの色で描かれ、出力されます。</p>
     </div>
 
@@ -422,6 +423,7 @@ table.list tr[data-i]{cursor:pointer}
     <div class="seg" id="legPos" style="width:100%"><button data-p="bl" style="flex:1">左下（図面の下に凡例欄）</button><button data-p="br" style="flex:1">右下（過去図面の位置）</button></div>
     <label class="switch"><span>凡例に面積を書く</span><input type="checkbox" id="expArea"></label>
     <label class="switch"><span>前年の分布を斜線で重ねる</span><input type="checkbox" id="expPrev"></label>
+    <label class="switch"><span>背景の図面を白黒にする</span><input type="checkbox" class="expGray"></label>
     <p class="note">凡例は出力する画像にだけ描き込みます。分布データには含まれないので、面積には数えられません。</p>
     <h3>画像</h3>
     <div class="row"><button class="btn primary wide" id="expOne">表示中の種を画像で保存</button></div>
@@ -459,6 +461,7 @@ table.list tr[data-i]{cursor:pointer}
 
     <h3>表示と操作</h3>
     <label class="switch"><span>指でも描く（オフ：Apple Pencilだけで描き、指は移動・拡大）</span><input type="checkbox" id="fingerDraw"></label>
+    <label class="switch"><span>背景の図面を白黒にする（画面）</span><input type="checkbox" id="bgGray"></label>
     <div class="range"><span>背景の薄さ</span><input type="range" id="fadeRange" min="0" max="0.8" step="0.05"><output id="fadeOut"></output></div>
 
     <h3>縮尺</h3>
@@ -530,6 +533,7 @@ table.list tr[data-i]{cursor:pointer}
     <h3>凡例</h3>
     <div class="row"><span class="note">列の数</span><div class="seg" id="mapCols"><button data-c="2">2列</button><button data-c="3">3列</button><button data-c="4">4列</button></div></div>
     <label class="switch"><span>凡例に面積を書く</span><input type="checkbox" id="mapArea"></label>
+    <label class="switch"><span>背景の図面を白黒にする</span><input type="checkbox" class="expGray"></label>
     <h3>保存</h3>
     <div class="row"><button class="btn primary wide" id="mapExpPng">画像（PNG）で保存</button></div>
     <div class="row"><button class="btn wide" id="mapExpDxf">CAD用データ（DXF）を保存</button></div>
@@ -621,9 +625,10 @@ table.list tr[data-i]{cursor:pointer}
 <script>
 'use strict';
 /* ============ バージョン ============ */
-const APP_VERSION = '3.8';
+const APP_VERSION = '3.9';
 const APP_DATE = '2026年11月26日';
 const CHANGES = [
+  '背景の図面を白黒で表示・出力する機能（色の付いた分布が見やすくなります）',
   '下絵ライブラリを五十音順に並べ、表示中の種名を含むファイルを目立たせる',
   '下絵ライブラリ：PDF・画像をまとめて登録し、種・年度ごとに手動で選んで重ねる',
   '面積・メモの一覧をExcel（.xlsx）で出力（1シートの一覧表）',
@@ -805,11 +810,11 @@ function draw(){
   c.setTransform(dpr*Z,0,0,dpr*Z,dpr*TX,dpr*TY);
   c.imageSmoothingEnabled = Z<1.5;
   c.fillStyle='#fff'; c.fillRect(0,0,W,H);
-  if(align){ c.imageSmoothingEnabled=true; if(align.step%2===0) drawOverlays(c, align.o); else c.drawImage(baseImg,0,0);
+  if(align){ c.imageSmoothingEnabled=true; if(align.step%2===0) drawOverlays(c, align.o); else c.drawImage(baseFor(P.set.bgGray),0,0);
     for(const m of pickMarks){ c.strokeStyle='#E0262B'; c.lineWidth=2/Z; const s=14/Z; c.beginPath(); c.moveTo(m.x-s,m.y); c.lineTo(m.x+s,m.y); c.moveTo(m.x,m.y-s); c.lineTo(m.x,m.y+s); c.stroke();
       c.fillStyle='#E0262B'; c.font=`bold ${14/Z}px sans-serif`; c.fillText(m.label, m.x+s*0.6, m.y-s*0.6); }
     return; }
-  c.drawImage(baseImg,0,0);
+  c.drawImage(baseFor(P.set.bgGray),0,0);
   if(P.set.fade>0){ c.fillStyle=`rgba(255,255,255,${P.set.fade})`; c.fillRect(0,0,W,H); }
   c.imageSmoothingEnabled = true; drawOverlays(c);
   c.imageSmoothingEnabled = true;
@@ -1200,7 +1205,8 @@ function closePops(){ $$('.pop').forEach(p=>p.classList.remove('on')); }
 function openPop(id, anchor){ const p=$('#'+id), on=p.classList.contains('on'); closePops(); if(on) return;
   const r=anchor.getBoundingClientRect(), sr=$('#stage').getBoundingClientRect();
   p.classList.add('on'); const top=Math.min(r.top-sr.top-10, sr.height-p.offsetHeight-12); p.style.top=Math.max(12,top)+'px'; }
-$('#colorBtn').onclick=e=>{ renderColorPop(); openPop('colorPop', e.currentTarget); };
+$('#bgGrayQuick').onchange=e=>{ P.set.bgGray=e.target.checked; save(); requestDraw(); };
+$('#colorBtn').onclick=e=>{ $('#bgGrayQuick').checked=!!P.set.bgGray; renderColorPop(); openPop('colorPop', e.currentTarget); };
 function renderColorPop(){
   if(MODE==='map'){ const it=curItem(); if(!it) return; const c=it.color; $('#colorTitle').textContent=`「${it.name}」の色`;
     $('#swatches').innerHTML=MAP_COLORS.slice(0,12).map(p=>`<button style="background:${p}" data-c="${p}" aria-label="${p}" aria-pressed="${p.toLowerCase()===c.toLowerCase()}"></button>`).join('');
@@ -1312,7 +1318,7 @@ function renderSettings(){
       P.years=P.years.filter(v=>v!==y); for(const o of [P.layers,P.labels,P.done]) for(const k of Object.keys(o)) if(k.startsWith(y+'|')) delete o[k];
       delete P.yearColors[y]; if(P.year===y) P.year=Math.max(...P.years); save(); rebuild(); updateUI(); renderSettings(); };
     ch.appendChild(d); });
-  $('#fingerDraw').checked=P.set.fingerDraw;
+  $('#fingerDraw').checked=P.set.fingerDraw; $('#bgGray').checked=!!P.set.bgGray;
   $('#fadeRange').value=P.set.fade; $('#fadeOut').textContent=Math.round(P.set.fade*100)+'%';
   $('#bulkNames').value=P.species.map(s=>s.name).join('\n');
   const ed=$('#spEdit'); ed.innerHTML='';
@@ -1335,6 +1341,7 @@ $('#addYear').onclick=()=>{ const y=Math.max(...P.years)+1; P.years.push(y);
   const used=sortedYears().map(yearColor); if(!P.yearColors[y] && !YEAR_COLORS[y]) P.yearColors[y]=PRESETS.find(c=>!used.includes(c))||PRESETS[0];
   P.year=y; save(); rebuild(); updateUI(); renderSettings(); toast(`${y}年を追加しました`); };
 $('#addSpecies').onclick=()=>{ if(addSpeciesPrompt()) renderSettings(); };
+$('#bgGray').onchange=e=>{ P.set.bgGray=e.target.checked; save(); requestDraw(); };
 $('#fingerDraw').onchange=e=>{ P.set.fingerDraw=e.target.checked; save(); renderCtx(); };
 $('#fadeRange').oninput=e=>{ P.set.fade=+e.target.value; $('#fadeOut').textContent=Math.round(P.set.fade*100)+'%'; save(); requestDraw(); };
 $('#applyNames').onclick=()=>{ const names=$('#bulkNames').value.split(/\r?\n/).map(s=>s.trim());
@@ -1399,7 +1406,7 @@ function exportCanvas(spIdx, year){
   const rows=[{y:year,kind:'fill'}]; if(withPrev) rows.push({y:py,kind:'hatch'});
   const band = bl ? Math.round((150+rows.length*52)*k) : 0;
   const c=newCanvas(W, H+band), g=c.getContext('2d');
-  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(baseImg,0,0);
+  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(baseFor(P.set.expGray),0,0);
   if(P.set.fade>0){ g.fillStyle=`rgba(255,255,255,${P.set.fade})`; g.fillRect(0,0,W,H); }
   if(withPrev){ const L=buildLayer(shapesOf(keyOf(py,spIdx)),'hatch',yearColor(py)); if(L) g.drawImage(L.c,L.x,L.y); }
   const L=buildLayer(shapesOf(keyOf(year,spIdx)),'fill',yearColor(year),P.set.alpha,2); if(L) g.drawImage(L.c,L.x,L.y);
@@ -1440,7 +1447,7 @@ function renderExport(){
     const on=y===expYear(); b.setAttribute('aria-pressed',on); if(on){ b.style.background=c; b.style.color=inkOn(c); }
     b.onclick=()=>{ P.set.expYear=y; renderExportYears(); }; ey.appendChild(b); });
   $$('#legPos button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.p===P.set.legPos));
-  $('#expArea').checked=!!P.set.expArea; $('#expPrev').checked=!!P.set.expPrev;
+  $('#expArea').checked=!!P.set.expArea; $('#expPrev').checked=!!P.set.expPrev; $$('.expGray').forEach(y=>y.checked=!!P.set.expGray);
   $$('#cadScope button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.s===(P.set.cadScope||'year'))); $('#cadLegend').checked=P.set.cadLegend!==false;
   $('#expOne').textContent=`「${P.species[P.sp].name}」${expYear()}年を画像で保存`;
   $('#expAll').textContent=`全${P.species.length}種の${expYear()}年の画像をまとめて保存（ZIP）`;
@@ -1450,6 +1457,7 @@ function renderExportYears(){ const y=P.set.expYear; renderExport(); P.set.expYe
   $('#expOne').textContent=`「${P.species[P.sp].name}」${y}年を画像で保存`; $('#expAll').textContent=`全${P.species.length}種の${y}年の画像をまとめて保存（ZIP）`; }
 $$('#legPos button').forEach(b=>b.onclick=()=>{ P.set.legPos=b.dataset.p; save(); $$('#legPos button').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
 $('#expArea').onchange=e=>{ P.set.expArea=e.target.checked; save(); };
+$$('.expGray').forEach(x=>x.onchange=e=>{ P.set.expGray=e.target.checked; $$('.expGray').forEach(y=>y.checked=P.set.expGray); save(); });
 $('#expPrev').onchange=e=>{ P.set.expPrev=e.target.checked; save(); };
 $('#expOne').onclick=async()=>{ const y=expYear(); const c=exportCanvas(P.sp,y); const b=await toBlob(c);
   await shareOrSave(b, `${pad2(P.sp+1)}_${fileSafe(P.species[P.sp].name)}_${y}.png`); };
@@ -2267,7 +2275,7 @@ $('#newMapBtn').onclick=newMap;
 function exportMapCanvas(m){
   const items=m.items.filter(i=>i.vis!==false), k=W/2924, cols=P.set.mapCols||3, rows=Math.max(1,Math.ceil(items.length/cols));
   const band=Math.round((130+rows*58)*k), c=newCanvas(W,H+band), g=c.getContext('2d');
-  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(baseImg,0,0);
+  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(baseFor(P.set.expGray),0,0);
   if(P.set.fade>0){ g.fillStyle=`rgba(255,255,255,${P.set.fade})`; g.fillRect(0,0,W,H); }
   for(const it of items){ const L=buildStyled(shapesOf(mapKey(m,it)), it); if(L) g.drawImage(L.c,L.x,L.y); }
   g.save(); g.scale(k,k); g.textBaseline='top'; const y0=H/k;
@@ -2281,7 +2289,7 @@ function exportMapCanvas(m){
     g.fillStyle='#1E2B23'; g.font=`500 28px ${FONT}`; let t=it.name; if(P.set.mapArea) t+=`　${fmtA(areaKey(mapKey(m,it)))}㎡`; g.fillText(t, cx+108, cy+5); });
   g.restore(); return c;
 }
-function renderMapExport(){ $$('#mapCols button').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.c===(P.set.mapCols||3))); $('#mapArea').checked=!!P.set.mapArea; }
+function renderMapExport(){ $$('.expGray').forEach(y=>y.checked=!!P.set.expGray); $$('#mapCols button').forEach(b=>b.setAttribute('aria-pressed', +b.dataset.c===(P.set.mapCols||3))); $('#mapArea').checked=!!P.set.mapArea; }
 $$('#mapCols button').forEach(b=>b.onclick=()=>{ P.set.mapCols=+b.dataset.c; save(); renderMapExport(); });
 $('#mapArea').onchange=e=>{ P.set.mapArea=e.target.checked; save(); };
 $('#mapExpPng').onclick=async()=>{ const m=curMap(); if(!m) return; const b=await toBlob(exportMapCanvas(m)); await shareOrSave(b, `${fileSafe(m.title)}.png`); };
@@ -2350,12 +2358,22 @@ async function checkUpdate(manual){
 }
 $('#checkUpd').onclick=()=>checkUpdate(true);
 
+/* ============ 背景の白黒表示 ============ */
+let baseGray=null;
+function grayBase(){
+  if(baseGray) return baseGray;
+  const c=newCanvas(W,H), g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(baseImg,0,0);
+  const im=g.getImageData(0,0,W,H), d=im.data;
+  for(let i=0;i<d.length;i+=4){ const y=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]; d[i]=d[i+1]=d[i+2]=y; }
+  g.putImageData(im,0,0); baseGray=c; return c;
+}
+const baseFor = gray => (gray && baseImg) ? grayBase() : baseImg;
 /* ============ 起動 ============ */
 async function loadBase(){
   const blob=await DB.get('bg').catch(()=>null);
   const img=new Image(); img.decoding='async';
   img.src = blob ? URL.createObjectURL(blob) : 'base.png';
-  await img.decode(); baseImg=img; W=img.naturalWidth; H=img.naturalHeight; fit(); rebuild(); updateUI();
+  await img.decode(); baseImg=img; baseGray=null; W=img.naturalWidth; H=img.naturalHeight; fit(); rebuild(); updateUI();
 }
 function applyAll(){
   setTool(P.set.tool||'lasso'); rebuild(); updateUI(); renderStart();
